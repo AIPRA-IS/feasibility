@@ -1,0 +1,43 @@
+prepare:
+    source: <SOURCE_DATASET_TRAIN>
+    labels: <SOURCE_LABELS>
+    output: <OUTPUT_FOLDER>
+train:
+    run_name: <EXPERIMENT_NAME>
+    output: <OUTPUT_FOLDER>
+    warmup_steps: 1
+    per_device_train_batch_size: 25
+    per_device_eval_batch_size: 25
+    gradient_accumulation_steps: 1
+    gradient_checkpointing: True
+    max_steps: 500
+    learning_rate: 2.5e-5
+    bf16: True
+    optim: paged_adamw_8bit
+    logging_steps: 25
+    evaluation_strategy: steps
+    eval_steps: 25
+    save_strategy: steps
+    save_steps: 25
+    do_eval: True
+    load_best_model_at_end: True
+    push_to_hub: False
+    report_to: wandb
+    do_predict: True
+    predict_with_generate: True
+eval:
+    test_set: <SOURCE_DATASET_TEST>    
+    output: <OUTPUT_FOLDER>
+postprocess:
+    output: <OUTPUT_FOLDER>
+metrics:
+    output: <OUTPUT_FOLDER>
+model:
+    lora: False
+    quantization: True
+    name: <HF_MODEL_NAME>
+inference:
+    model: <MODEL_PATH>
+    batch_size: 75
+    input: <INPUT_DATA>
+    output: <OUTPUT_FOLDER>

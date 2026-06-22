@@ -1,0 +1,62 @@
+#!/bin/bash
+#SBATCH --time=1140
+#SBATCH --job-name=AIPRA_training
+#SBATCH --ntasks=1
+#SBATCH --nodes=1
+#SBATCH --gres=gpu:2
+#SBATCH --mem=32G
+#SBATCH --account=cai_exp
+#SBATCH --partition=p_gpu_all
+#SBATCH --mail-user=AUTHOR@github.com
+#SBATCH --output=/cluster/home/AUTHOR/log/%j_%N__ex02.out
+#SBATCH --error=/cluster/home/AUTHOR/log/%j_%N__ex02.err
+#SBATCH --signal=B:SIGUSR1@90
+
+# --------------------------------------------------------------------------------------
+# Stop signal handler
+# --------------------------------------------------------------------------------------
+
+sig_handler_USR1()
+{
+    echo ""
+    echo "++++++++++++++++++++++++++++++++++++++"
+    echo "STOP SIGNAL DETECTED - REQUEUING JOB"
+    echo "++++++++++++++++++++++++++++++++++++++"
+    echo ""
+    sleep 2
+    scontrol requeue $SLURM_JOB_ID
+
+}
+trap 'sig_handler_USR1' USR1
+
+# --------------------------------------------------------------------------------------
+# modules
+# --------------------------------------------------------------------------------------
+module load python/3.10.14
+VENV="AIPRA" module load uv
+
+# --------------------------------------------------------------------------------------
+# run script
+# --------------------------------------------------------------------------------------
+# set env vars
+export $(xargs < .env)
+# export UV_PROJECT_ENVIRONEMENT='/raid/persistent_scratch/AUTHOR/venvs/AIPRA'
+export UV_LINK_MODE=copy
+export WANDB_PROJECT='AIPRA'
+export WANDB_LOG_MODEL='checkpoint'
+
+export HF_TOKEN='HF_TOKEN'
+
+# mkdir -p $UV_PROJECT_ENVIRONEMENT
+# virtualenv $UV_PROJECT_ENVIRONEMENT
+# source "$UV_PROJECT_ENVIRONEMENT/bin/activate"
+# module load uv
+
+uv sync
+
+uv run src/eval.py
+
+# mkdir archive/$(date +%Y-%m-%d_%H-%M) && cp -r /raid/persistent_scratch/AUTHOR/AIPRA/data/eval/ archive/$(date +%Y-%m-%d_%H-%M)/eval && cp -r /raid/persistent_scratch/AUTHOR/AIPRA/data/metrics/ archive/$(date +%Y-%m-%d_%H-%M)/metrics && cp -r params.yaml archive/$(date +%Y-%m-%d_%H-%M)
+
+wait $!
+

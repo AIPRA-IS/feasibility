@@ -1,0 +1,136 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python src/prepare.py
+    deps:
+    - path: data/source/data.jsonl
+      hash: md5
+      md5: 0ca0490c5da59c795a1165b25e480afc
+      size: 8377287
+      isexec: true
+    - path: data/source/labels_all.json
+      hash: md5
+      md5: 5e1c4d8d5666b879c129e2a5a52a2ef5
+      size: 170936
+      isexec: true
+    - path: data/source/test_set.jsonl
+      hash: md5
+      md5: 1fb54b1586217b729e4aff4a14d89dd6
+      size: 906086
+    - path: src/prepare.py
+      hash: md5
+      md5: da5633511610d5903c73ef2321f31f8c
+      size: 822
+    params:
+      params.yaml:
+        model.name: mistralai/Mistral-7B-Instruct-v0.1
+        prepare.labels: data/source/labels_all.json
+        prepare.output: data/prepared
+        prepare.source: data/source/data.jsonl
+    outs:
+    - path: data/prepared
+      hash: md5
+      md5: c8cbe3fb1b57fe82cbb244ba2eb454e4.dir
+      size: 1555793
+      nfiles: 7
+  train:
+    cmd: python src/train.py
+    deps:
+    - path: data/prepared/train/
+      hash: md5
+      md5: 3801cc982e6042cd53436cecd092d648.dir
+      size: 10214962
+      nfiles: 5
+    - path: src/train.py
+      hash: md5
+      md5: 1fdaa6e448589bd18b2afe63d39a2799
+      size: 6121
+    params:
+      params.yaml:
+        model.name: mistralai/Mistral-7B-Instruct-v0.1
+        prepare.output: data/prepared
+        train.bf16: true
+        train.do_eval: true
+        train.eval_steps: 25
+        train.evaluation_strategy: steps
+        train.gradient_accumulation_steps: 1
+        train.gradient_checkpointing: true
+        train.learning_rate: 2.5e-05
+        train.load_best_model_at_end: false
+        train.logging_steps: 25
+        train.max_steps: 500
+        train.optim: paged_adamw_8bit
+        train.output: data/train
+        train.per_device_eval_batch_size: 5
+        train.per_device_train_batch_size: 10
+        train.push_to_hub: false
+        train.report_to: wandb
+        train.run_name: AIPRA-dataset-ab_variable-only
+        train.save_steps: 25
+        train.save_strategy: steps
+        train.warmup_steps: 1
+    outs:
+    - path: data/train
+      hash: md5
+      md5: 830ad8ee4465a691729dbe9596c5b4fa.dir
+      size: 2957945701
+      nfiles: 227
+  archive:
+    cmd: mkdir archive/$(date +%Y-%m-%d_%H-%M) && cp -r data/train/checkpoint-best/
+      archive/$(date +%Y-%m-%d_%H-%M)/checkpoint-best && cp -r data/eval/ archive/$(date
+      +%Y-%m-%d_%H-%M)/eval && cp -r data/metrics/ archive/$(date +%Y-%m-%d_%H-%M)/metrics
+      && cp -r params.yaml archive/$(date +%Y-%m-%d_%H-%M)/config
+    deps:
+    - path: data/eval/
+      hash: md5
+      md5: 7f939fbf9c68081bc14d01b45cc4922e.dir
+      size: 1362452
+      nfiles: 2
+  eval:
+    cmd: python src/eval.py
+    deps:
+    - path: data/source/test_set.jsonl
+      hash: md5
+      md5: 1fb54b1586217b729e4aff4a14d89dd6
+      size: 906086
+    - path: data/train/
+      hash: md5
+      md5: 830ad8ee4465a691729dbe9596c5b4fa.dir
+      size: 2957945701
+      nfiles: 227
+    - path: src/eval.py
+      hash: md5
+      md5: 6d8660513c43ab36672dc3fe73097faf
+      size: 7166
+    params:
+      params.yaml:
+        eval.output: data/eval
+        prepare.output: data/prepared
+    outs:
+    - path: data/eval/
+      hash: md5
+      md5: 7f939fbf9c68081bc14d01b45cc4922e.dir
+      size: 1362452
+      nfiles: 2
+  metrics:
+    cmd: python src/metrics.py
+    deps:
+    - path: data/eval/
+      hash: md5
+      md5: 9c238978e808c2845689c5bb5f9904a4.dir
+      size: 421731
+      nfiles: 1
+    - path: src/metrics.py
+      hash: md5
+      md5: a33c90e57c5456908e291f40772ff4c1
+      size: 5213
+    params:
+      params.yaml:
+        eval.output: data/eval
+        metrics.output: data/metrics
+    outs:
+    - path: data/metrics/
+      hash: md5
+      md5: 466f8e6d0ec30e7eb39f233edc157a8f.dir
+      size: 750
+      nfiles: 2

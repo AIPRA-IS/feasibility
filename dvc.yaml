@@ -1,0 +1,80 @@
+stages:
+  prepare:
+    cmd: python src/prepare.py
+    params:
+    - prepare.source
+    - prepare.output
+    - prepare.labels
+    - model.name
+    deps:
+    - src/prepare.py
+    - data/source/data.jsonl
+    - data/source/labels_all.json
+    - data/source/test_set.jsonl
+    outs:
+    - /raid/persistent_scratch/AUTHOR/AIPRA/data/prepared
+  train:
+    cmd: python src/train.py
+    params:
+    - train.run_name
+    - train.output
+    - train.warmup_steps
+    - train.per_device_train_batch_size
+    - train.per_device_eval_batch_size
+    - train.gradient_accumulation_steps
+    - train.gradient_checkpointing
+    - train.max_steps
+    - train.learning_rate
+    - train.bf16
+    - train.optim
+    - train.logging_steps
+    - train.evaluation_strategy
+    - train.eval_steps
+    - train.save_strategy
+    - train.save_steps
+    - train.do_eval
+    - train.load_best_model_at_end
+    - train.push_to_hub
+    - train.report_to
+    - prepare.output
+    - model.name
+    deps:
+    - /raid/persistent_scratch/AUTHOR/AIPRA/data/prepared/train/
+    - src/train.py
+    outs:
+    - /raid/persistent_scratch/AUTHOR/AIPRA/data/train
+  eval:
+    cmd: python src/eval.py
+    params:
+    - eval.output
+    - prepare.output
+    deps:
+    - src/eval.py
+    - /raid/persistent_scratch/AUTHOR/AIPRA/data/train/
+    - data/source/test_set.jsonl
+    outs:
+    - /raid/persistent_scratch/AUTHOR/AIPRA/data/eval/
+  postprocess:
+    cmd: python src/postprocess.py
+    params:
+    - eval.output
+    - postprocess.output
+    deps:
+    - src/postprocess.py
+    - /raid/persistent_scratch/AUTHOR/AIPRA/data/eval/
+    outs:
+    - /raid/persistent_scratch/AUTHOR/AIPRA/data/postprocess/
+  metrics:
+    cmd: python src/metrics.py
+    params:
+    - eval.output
+    - metrics.output
+    deps:
+    - src/metrics.py
+    - /raid/persistent_scratch/AUTHOR/AIPRA/data/eval/
+    outs:
+    - /raid/persistent_scratch/AUTHOR/AIPRA/data/metrics/
+  archive:
+    cmd: mkdir archive/$(date +%Y-%m-%d_%H-%M) && cp -r /raid/persistent_scratch/AUTHOR/AIPRA/data/train/checkpoint-best/ archive/$(date +%Y-%m-%d_%H-%M)/checkpoint-best && cp -r /raid/persistent_scratch/AUTHOR/AIPRA/data/eval/ archive/$(date +%Y-%m-%d_%H-%M)/eval && cp -r /raid/persistent_scratch/AUTHOR/AIPRA/data/metrics/ archive/$(date +%Y-%m-%d_%H-%M)/metrics && cp -r params.yaml archive/$(date +%Y-%m-%d_%H-%M)/config
+    deps:
+    - /raid/persistent_scratch/AUTHOR/AIPRA/data/eval/
